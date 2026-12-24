@@ -2,8 +2,8 @@
 ; Title .........: DWriteEx UDF
 ; AutoIt Version : 3.3.18+
 ; Language .......: English (ASCII code, English comments)
-; Version ........: 1.0.0
-; Modified .......: 2026-12-23
+; Version ........: 1.1.0
+; Modified .......: 2026-12-24
 ; Description ...: DirectWrite for AutoIt, autonomous and reusable: factory, system
 ;                  font collection, font family names, text format with its layout
 ;                  options, text layout and its metrics - all through raw COM pointers
@@ -224,6 +224,31 @@ Func __DW_Guid($tGuid, $sGuid)
 	Return 1
 EndFunc
 
+; Best string of an IDWriteLocalizedStrings: "en-us" when present, otherwise index 0.
+Func __DW_LocalizedString($pStrings)
+	Local $iCount = DllCallAddress('uint:stdcall', __DW_Slot($pStrings, __DW_SlotOf($tagDW_IDWriteLocalizedStrings, 'GetCount')), 'ptr', $pStrings)[0]
+	If $iCount < 1 Then Return ""
+	Local $iIndex = 0
+	Local $tIndex = DllStructCreate('uint'), $tExists = DllStructCreate('int')
+	Local $aCall = DllCallAddress('long:stdcall', __DW_Slot($pStrings, __DW_SlotOf($tagDW_IDWriteLocalizedStrings, 'FindLocaleName')), _
+			'ptr', $pStrings, 'wstr', 'en-us', 'ptr', DllStructGetPtr($tIndex), 'ptr', DllStructGetPtr($tExists))
+	If __DW_Hr($aCall) = 0 And DllStructGetData($tExists, 1) <> 0 Then
+		Local $iFound = DllStructGetData($tIndex, 1)
+		If $iFound < $iCount Then $iIndex = $iFound
+	EndIf
+	Local $tLen = DllStructCreate('uint')
+	$aCall = DllCallAddress('long:stdcall', __DW_Slot($pStrings, __DW_SlotOf($tagDW_IDWriteLocalizedStrings, 'GetStringLength')), _
+			'ptr', $pStrings, 'uint', $iIndex, 'ptr', DllStructGetPtr($tLen))
+	If __DW_Hr($aCall) <> 0 Then Return ""
+	Local $iLen = DllStructGetData($tLen, 1)
+	If $iLen < 1 Then Return ""
+	Local $tBuf = DllStructCreate('wchar[' & ($iLen + 1) & ']')
+	$aCall = DllCallAddress('long:stdcall', __DW_Slot($pStrings, __DW_SlotOf($tagDW_IDWriteLocalizedStrings, 'GetString')), _
+			'ptr', $pStrings, 'uint', $iIndex, 'ptr', DllStructGetPtr($tBuf), 'uint', $iLen + 1)
+	If __DW_Hr($aCall) <> 0 Then Return ""
+	Return DllStructGetData($tBuf, 1)
+EndFunc
+
 ; #FUNCTION# ====================================================================================================================
 ; Name ..........: _DW_Alive
 ; Description ...: Whether a handle is still valid (slot alive, generation match).
@@ -330,6 +355,46 @@ Func _DW_FontCollection_GetFamilyCount($hCollection)
 	If $i = 0 Then Return SetError(2, 0, -1)
 	Return DllCallAddress('uint:stdcall', __DW_Slot($aDW_Ptr[$i], __DW_SlotOf($tagDW_IDWriteFontCollection, 'GetFontFamilyCount')), 'ptr', $aDW_Ptr[$i])[0]
 EndFunc   ;==>_DW_FontCollection_GetFamilyCount
+
+; #FUNCTION# ====================================================================================================================
+; Name ..........: _DW_FontCollection_GetFamilyName
+; Description ...: Name of one font family of a collection (the "en-us" name when the family provides it).
+; Syntax ........: _DW_FontCollection_GetFamilyName($hCollection, $iIndex)
+; Parameters ....: $hCollection - From _DW_Factory_GetSystemFontCollection.
+;                  $iIndex      - 0-based family index, 0 .. _DW_FontCollection_GetFamilyCount - 1.
+; Return values .: Success: the family name ("Arial", "Segoe UI"...).
+;                  Failure: "" with @error = 2 (@extended = HRESULT when the call failed).
+; Author ........: Numeric1
+; Remarks .......: The collection is not sorted: use the index returned by a loop over the count.
+; Related .......: _DW_FontCollection_GetFamilyCount, _DW_Factory_CreateTextFormat
+; ===============================================================================================================================
+Func _DW_FontCollection_GetFamilyName($hCollection, $iIndex)
+	Local $i = __DW_Resolve($hCollection, $DW_KIND_COLLECTION)
+	If $i = 0 Then Return SetError(2, 0, "")
+	$iIndex = Int($iIndex)
+	If $iIndex < 0 Then Return SetError(2, 0, "")
+	Local $iCount = _DW_FontCollection_GetFamilyCount($hCollection)
+	If $iIndex >= $iCount Then Return SetError(2, 0, "")
+	Local $tFamily = DllStructCreate('ptr')
+	Local $aCall = DllCallAddress('long:stdcall', __DW_Slot($aDW_Ptr[$i], __DW_SlotOf($tagDW_IDWriteFontCollection, 'GetFontFamily')), _
+			'ptr', $aDW_Ptr[$i], 'uint', $iIndex, 'ptr', DllStructGetPtr($tFamily))
+	Local $hr = __DW_Hr($aCall)
+	$iDW_LastHr = $hr
+	Local $pFamily = DllStructGetData($tFamily, 1)
+	If $hr <> 0 Or $pFamily = 0 Then Return SetError(2, $hr, "")
+	Local $tNames = DllStructCreate('ptr')
+	$aCall = DllCallAddress('long:stdcall', __DW_Slot($pFamily, __DW_SlotOf($tagDW_IDWriteFontFamily, 'GetFamilyNames')), _
+			'ptr', $pFamily, 'ptr', DllStructGetPtr($tNames))
+	$hr = __DW_Hr($aCall)
+	$iDW_LastHr = $hr
+	__DW_ReleasePtr($pFamily)
+	Local $pNames = DllStructGetData($tNames, 1)
+	If $hr <> 0 Or $pNames = 0 Then Return SetError(2, $hr, "")
+	Local $sName = __DW_LocalizedString($pNames)
+	__DW_ReleasePtr($pNames)
+	If $sName = "" Then Return SetError(2, 0, "")
+	Return $sName
+EndFunc   ;==>_DW_FontCollection_GetFamilyName
 
 ; #FUNCTION# ====================================================================================================================
 ; Name ..........: _DW_Factory_CreateTextFormat

@@ -12,11 +12,11 @@ text format) and it does not depend on it.
     Local $hLayout = _DW_Factory_CreateTextLayout($hFactory, "Hello", $hFormat, 400, 100)
     Local $aMetrics = _DW_TextLayout_GetMetrics($hLayout)   ; [left, top, width, height, lines]
 
-## What it does (16 public functions)
+## What it does (17 public functions)
 
 | Group | Functions |
 | --- | --- |
-| Factory and fonts | `_DW_CreateFactory`, `_DW_Factory_GetSystemFontCollection`, `_DW_FontCollection_GetFamilyCount` |
+| Factory and fonts | `_DW_CreateFactory`, `_DW_Factory_GetSystemFontCollection`, `_DW_FontCollection_GetFamilyCount`, `_DW_FontCollection_GetFamilyName` |
 | Text format | `_DW_Factory_CreateTextFormat`, `_DW_TextFormat_Set/GetTextAlignment`, `Set/GetParagraphAlignment`, `Set/GetWordWrapping` |
 | Text layout | `_DW_Factory_CreateTextLayout`, `_DW_TextLayout_GetMetrics`, `_DW_TextLayout_DetermineMinWidth` |
 | Interop and lifetime | `_DW_Ptr` (raw pointer for another UDF), `_DW_Alive`, `_DW_Release` |
@@ -47,12 +47,15 @@ the system font collection and a real locale (`"en-us"`, a NULL collection gives
     cd tests
     AutoIt3.exe T79_DWriteEx.au3
 
-20 checks on x86 and x64: 187 installed font families, alignment and wrapping round
-trips, layout metrics (one line, two lines with CRLF, a bigger font is wider, a narrow box
-wraps), minimum width, and the handle generations.
+26 checks on x86 and x64: 187 installed font families, the name of every family
+(`_DW_FontCollection_GetFamilyName`: "Arial" is found, out-of-range / negative index and
+unknown handle are refused), alignment and wrapping round trips, layout metrics (one
+line, two lines with CRLF, a bigger font is wider, a narrow box wraps), minimum width,
+and the handle generations.
 
 Integration with Direct2D is checked by `T78_GfxText.au3` (Theoremes suite): the text
-drawn by D2D is verified on the pixels.
+drawn by D2D is verified on the pixels, both through `_D2X_RT_DrawText` and through a
+prepared layout drawn with `_D2X_RT_DrawTextLayout`.
 
 ## Files
 

@@ -6,7 +6,7 @@
 #EndRegion
 
 #include "_Lib.au3"
-#include "..\DWriteEx.au3"
+#include "../DWriteEx.au3"
 
 T_Init("T79_DWriteEx")
 
@@ -17,6 +17,22 @@ Local $hColl = _DW_Factory_GetSystemFontCollection($hFactory)
 T_Check($hColl > 0, "collection de polices systeme")
 Local $iFam = _DW_FontCollection_GetFamilyCount($hColl)
 T_Check($iFam > 10, $iFam & " familles installees")
+Local $sFirst = _DW_FontCollection_GetFamilyName($hColl, 0)
+T_Check($sFirst <> "", "premiere famille : " & $sFirst)
+Local $bArial = False, $iNamed = 0
+For $k = 0 To $iFam - 1
+	Local $sName = _DW_FontCollection_GetFamilyName($hColl, $k)
+	If $sName <> "" Then $iNamed += 1
+	If $sName = "Arial" Then $bArial = True
+Next
+T_Check($iNamed = $iFam, $iNamed & "/" & $iFam & " familles nommees")
+T_Check($bArial, "Arial trouvee dans la collection")
+Local $sBad = _DW_FontCollection_GetFamilyName($hColl, $iFam)
+T_Check($sBad = "" And @error = 2, "index hors collection refuse")
+Local $sBad2 = _DW_FontCollection_GetFamilyName($hColl, -1)
+T_Check($sBad2 = "" And @error = 2, "index negatif refuse")
+Local $sDead = _DW_FontCollection_GetFamilyName(999999, 0)
+T_Check($sDead = "" And @error = 2, "handle inconnu refuse")
 
 ; --- 2. format de texte -------------------------------------------------------------------------
 Local $hFmt = _DW_Factory_CreateTextFormat($hFactory, "Arial", 20)
