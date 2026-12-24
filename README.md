@@ -12,7 +12,7 @@ text format) and it does not depend on it.
     Local $hLayout = _DW_Factory_CreateTextLayout($hFactory, "Hello", $hFormat, 400, 100)
     Local $aMetrics = _DW_TextLayout_GetMetrics($hLayout)   ; [left, top, width, height, lines]
 
-## What it does (15 public functions)
+## What it does (16 public functions)
 
 | Group | Functions |
 | --- | --- |
